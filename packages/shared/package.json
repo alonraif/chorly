@@ -5,9 +5,18 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
-    "build": "tsc -p tsconfig.json"
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run"
   },
   "dependencies": {
+    "@prisma/client": "^5.22.0",
+    "luxon": "^3.7.2",
     "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/luxon": "^3.7.1",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.4.5",
+    "vitest": "^3.2.4"
   }
 }

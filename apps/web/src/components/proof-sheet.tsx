@@ -61,6 +61,7 @@ function Prompt({ instance, onClose, onMarkDone, onDone }: Props & { instance: I
         </>
       }
     >
+      {instance.chore.description && <p className="chore-description" dir="auto">{instance.chore.description}</p>}
       <p className="muted">{t('proof.askBody')}</p>
       {/* Before anyone films a video for a chore that would then be refused. */}
       {instance.chore.place && (

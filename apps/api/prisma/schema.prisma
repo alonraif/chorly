@@ -98,36 +98,38 @@ model Tenant {
   displayTokenHash String?  @unique
   createdAt        DateTime @default(now())
 
-  users       User[]
-  chores      ChoreDefinition[]
-  instances   ChoreInstance[]
-  moneyLedger MoneyLedger[]
-  places      Place[]
-  errands     Errand[]
-  mapTags     MapTag[]
-  shopping    ShoppingItem[]
+  users          User[]
+  chores         ChoreDefinition[]
+  instances      ChoreInstance[]
+  moneyLedger    MoneyLedger[]
+  places         Place[]
+  errands        Errand[]
+  mapTags        MapTag[]
+  shopping       ShoppingItem[]
   locationShares LocationShareLink[]
+  mashov         MashovIntegration?
+  mashovStudents MashovStudentLink[]
 }
 
 model User {
-  id           String     @id @default(cuid())
-  tenantId     String
-  tenant       Tenant     @relation(fields: [tenantId], references: [id])
-  email        String?    @unique
-  passwordHash String?
-  displayName  String
-  role         FamilyRole @default(parent)
-  isAdmin      Boolean    @default(false)
-  locale       Locale     @default(he)
-  isActive     Boolean    @default(true)
-  isAway       Boolean    @default(false)
+  id            String     @id @default(cuid())
+  tenantId      String
+  tenant        Tenant     @relation(fields: [tenantId], references: [id])
+  email         String?    @unique
+  passwordHash  String?
+  displayName   String
+  role          FamilyRole @default(parent)
+  isAdmin       Boolean    @default(false)
+  locale        Locale     @default(he)
+  isActive      Boolean    @default(true)
+  isAway        Boolean    @default(false)
   // Notification types this member turned off, e.g. {"overdue": false}. See NOTIFICATION_PREFS.
-  notifyPrefs  Json       @default("{}")
+  notifyPrefs   Json       @default("{}")
   // When the current picture was set; null means none. The image itself is in UserAvatar.
-  avatarAt     DateTime?
+  avatarAt      DateTime?
   // Since when this member said they're out shopping. See SHOPPING_TRIP_MS; null means they aren't.
   shoppingSince DateTime?
-  createdAt    DateTime   @default(now())
+  createdAt     DateTime   @default(now())
 
   assignments       InstanceAssignment[]
   completions       ChoreCompletion[]
@@ -148,6 +150,7 @@ model User {
   shoppingAdded     ShoppingItem[]       @relation("ShoppingAdder")
   shoppingBought    ShoppingItem[]       @relation("ShoppingBuyer")
   locationShares    LocationShareLink[]
+  mashovStudents    MashovStudentLink[]
 
   @@index([tenantId, isActive])
   @@index([tenantId, isAway])
@@ -383,6 +386,8 @@ model ChoreDefinition {
   tenant             Tenant     @relation(fields: [tenantId], references: [id])
   title_en           String
   title_he           String
+  // Longer text shown under the title, e.g. the full homework from Mashov.
+  description        String?
   hasReward          Boolean    @default(false)
   rewardAmount       Decimal?
   allowNotes         Boolean    @default(true)
@@ -396,12 +401,16 @@ model ChoreDefinition {
   requiredPlace      Place?     @relation(fields: [requiredPlaceId], references: [id], onDelete: SetNull)
   placeRule          PlaceRule?
   deletedAt          DateTime?
+  // Set on chores imported from another system ('mashov'), so the same item is never imported twice.
+  source             String?
+  externalId         String?
   createdAt          DateTime   @default(now())
   updatedAt          DateTime   @updatedAt
 
-  instances ChoreInstance[]
+  instances          ChoreInstance[]
   skippedOccurrences SkippedOccurrence[]
 
+  @@unique([tenantId, source, externalId])
   @@index([tenantId, isTemplate])
   @@index([tenantId, deletedAt])
 }
@@ -529,4 +538,43 @@ model LocationShareView {
   createdAt DateTime          @default(now())
 
   @@index([linkId])
+}
+
+// The family's Mashov (school system) login, used to turn homework into chores.
+// The password and the saved Mashov session are encrypted with INTEGRATIONS_ENC_KEY, so a
+// database backup alone doesn't reveal them.
+model MashovIntegration {
+  tenantId     String    @id
+  tenant       Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  semel        String
+  year         String
+  username     String
+  passwordEnc  String
+  sessionEnc   String?
+  enabled      Boolean   @default(true)
+  // Local "HH:MM" the homework chores are due on their due day.
+  dueTime      String    @default("08:00")
+  hasReward    Boolean   @default(false)
+  rewardAmount Decimal?
+  lastRunAt    DateTime?
+  // ok | mfa_required | login_failed | error
+  lastStatus   String?
+  lastError    String?
+  lastImported Int       @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+// Which Chorly child a Mashov student is.
+model MashovStudentLink {
+  id          String @id @default(cuid())
+  tenantId    String
+  tenant      Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  studentGuid String
+  displayName String @default("")
+
+  @@unique([tenantId, studentGuid])
+  @@index([tenantId])
 }

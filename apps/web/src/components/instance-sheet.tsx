@@ -140,6 +140,7 @@ export function InstanceSheet({
               </span>
             )}
           </div>
+          {instance.chore.description && <p className="chore-description" dir="auto">{instance.chore.description}</p>}
           <div className="detail-people">
             {instance.assignments.map((a) => (
               <span key={a.userId} className="person">

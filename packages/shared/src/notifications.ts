@@ -46,6 +46,27 @@ export const notificationText = {
       ? { title: '📋 מטלה חדשה בשבילך', body: `${chore} — ${when}` }
       : { title: '📋 A chore for you', body: `${chore} — ${when}` },
 
+  // `items` are the new homework chore titles from Mashov.
+  homeworkAdded: (locale: Locale, items: string[]) =>
+    locale === 'he'
+      ? { title: items.length === 1 ? '📚 שיעורי בית חדשים' : `📚 ${items.length} שיעורי בית חדשים`, body: items.join(' · ') }
+      : { title: items.length === 1 ? '📚 New homework' : `📚 ${items.length} new homework tasks`, body: items.join(' · ') },
+
+  mashovProblem: (locale: Locale, mfa: boolean) =>
+    locale === 'he'
+      ? {
+          title: '📚 לא הצלחנו להתחבר למשו״ב',
+          body: mfa
+            ? 'משו״ב ביקש קוד אימות, ולכן שיעורי הבית לא יובאו. פרטים בהגדרות המשפחה.'
+            : 'בדקו את פרטי ההתחברות בהגדרות המשפחה.',
+        }
+      : {
+          title: '📚 Couldn’t sign in to Mashov',
+          body: mfa
+            ? 'Mashov asked for a verification code, so homework wasn’t imported. See the family settings.'
+            : 'Check the Mashov login in the family settings.',
+        },
+
   test: (locale: Locale, name: string) =>
     locale === 'he'
       ? { title: 'Chorly', body: `ההתראות עובדות, ${name}!` }

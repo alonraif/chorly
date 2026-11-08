@@ -3790,3 +3790,28 @@ textarea.input {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Mashov homework sync (Family page) */
+.mashov-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.mashov-card .callout {
+  display: block;
+}
+
+/* Long text under a chore's title, e.g. the full homework from Mashov. */
+.chore-description {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  font-size: 0.95rem;
+}
+
+.mashov-error {
+  display: block;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}

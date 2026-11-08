@@ -117,6 +117,7 @@ export class InstancesService {
           title_en: instance.chore.title_en,
           title_he: instance.chore.title_he,
           hasReward: instance.chore.hasReward,
+          description: instance.chore.description,
           place: instance.chore.requiredPlace && instance.chore.placeRule
             ? { id: instance.chore.requiredPlace.id, name: instance.chore.requiredPlace.name, rule: instance.chore.placeRule }
             : null,
@@ -518,6 +519,7 @@ export class InstancesService {
           title_en: updated.chore.title_en,
           title_he: updated.chore.title_he,
           hasReward: updated.chore.hasReward,
+          description: updated.chore.description,
         },
         dueAt: updated.dueAt.toISOString(),
         status: updated.status,

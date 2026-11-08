@@ -13,6 +13,8 @@ const jobs: Array<{ name: string; file: string; schedule: string }> = [
   { name: 'location-watch', file: 'location-watch.ts', schedule: process.env.CRON_LOCATION || '*/5 * * * *' },
   { name: 'place-recap', file: 'place-recap.ts', schedule: process.env.CRON_PLACE_RECAP || '30 19 * * 6' },
   { name: 'weekly-summary', file: 'weekly-summary.ts', schedule: process.env.CRON_WEEKLY || '0 19 * * 6' },
+  // Homework from Mashov, school days (Sunday–Friday).
+  { name: 'mashov-homework', file: 'mashov-homework.ts', schedule: process.env.CRON_MASHOV || '0 16 * * 0-5' },
 ];
 
 const running = new Set<string>();

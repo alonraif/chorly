@@ -242,3 +242,35 @@ export const CreateLocationShareSchema = z
 export type CreateLocationShare = z.infer<typeof CreateLocationShareSchema>;
 
 export const SharePinSchema = z.object({ pin: z.string().regex(/^\d{4}$/) }).strict();
+
+// The family's Mashov (school system) login. The password is only sent when it changes.
+export const MashovSettingsSchema = z
+  .object({
+    semel: z.string().trim().regex(/^\d{1,8}$/),
+    year: z.string().trim().regex(/^\d{4}$/),
+    username: z.string().trim().min(1).max(100),
+    password: z.string().min(1).max(200).optional(),
+    enabled: z.boolean().default(true),
+    dueTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default('08:00'),
+    hasReward: z.boolean().default(false),
+    rewardAmount: z.string().regex(/^\d{1,6}(\.\d{1,2})?$/).nullable().optional(),
+  })
+  .strict();
+export type MashovSettings = z.infer<typeof MashovSettingsSchema>;
+
+export const MashovLinksSchema = z
+  .object({
+    links: z
+      .array(
+        z
+          .object({
+            userId: z.string().min(1),
+            studentGuid: z.string().trim().min(1).max(100),
+            displayName: z.string().trim().max(100).optional(),
+          })
+          .strict(),
+      )
+      .max(20),
+  })
+  .strict();
+export type MashovLinks = z.infer<typeof MashovLinksSchema>;

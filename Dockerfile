@@ -19,8 +19,9 @@ COPY packages/shared/package.json packages/shared/
 RUN pnpm install --frozen-lockfile
 
 COPY . .
-RUN pnpm --filter @chorly/shared build \
-  && pnpm --filter chorly-api prisma:generate \
+# The Prisma client is generated first: the shared package's Mashov sync is typed against it.
+RUN pnpm --filter chorly-api prisma:generate \
+  && pnpm --filter @chorly/shared build \
   && pnpm --filter chorly-api build \
   && NODE_ENV=production pnpm --filter chorly-web build \
   && rm -rf apps/web/.next/cache

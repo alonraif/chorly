@@ -340,6 +340,18 @@ Expected:
 - A turned-off link stops showing the map at the next refresh (15 s) and says the link has ended. So does a link whose time ran out.
 - Kids get 403.
 
+### REG-20 Homework from Mashov
+- Needs `INTEGRATIONS_ENC_KEY` set for the api and worker. Without it, the Family page shows a warning and Connect is disabled.
+- On the Family page, go to Homework from Mashov → Connect Mashov. Enter the school code, year, username and password, then press Save and connect.
+  - A good login shows "Connected" and lists the students. Pick the right kid for each one and press Save kids.
+  - A wrong password shows "didn't accept the login". A code request shows the MFA message.
+- Sync now adds that day's homework (given in the last 3 days, still due) as a chore for the kid, due at the "Due at" time.
+  - The kid gets a "New homework" push.
+  - Pressing Sync now again adds nothing.
+- The chore's sheet shows the full homework text. The kid marks it done (with a photo or not), and the parent gets the approval push.
+- The scheduled run: `CRON_MASHOV='*/2 * * * *'` on the worker, then `docker logs chorly-worker-1 | grep mashov`.
+- Unit tests: `pnpm --filter @chorly/shared test`.
+
 ## Diagnostics Checklist (when tests fail)
 - API health: `GET http://localhost:4000/health`
 - Confirm chores exist:
