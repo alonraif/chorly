@@ -1,6 +1,6 @@
 import { DateTime } from 'luxon';
 import { describe, expect, it } from 'vitest';
-import { MashovClient, MashovLoginFailed, MashovMfaRequired, dueDate, hasHomework, homeworkTitle, planHomework, studentsFromLogin } from '../src/mashov';
+import { MashovClient, MashovLoginFailed, MashovMfaRequired, dueDate, hasHomework, homeworkDescription, homeworkTitle, planHomework, studentsFromLogin } from '../src/mashov';
 
 const Z = 'Asia/Jerusalem';
 const day = (iso: string) => DateTime.fromISO(iso, { zone: Z }).startOf('day');
@@ -46,37 +46,62 @@ describe('dueDate', () => {
 });
 
 describe('planHomework', () => {
-  const base = { studentGuid: 'kid-1', zone: Z, dueTime: '08:00', lookbackDays: 3, known: new Set<string>() };
+  const base = { studentGuid: 'kid-1', zone: Z, doneBy: '19:00', lookbackDays: 3 };
+  const local = (d: Date) => DateTime.fromJSDate(d).setZone(Z).toFormat("ccc yyyy-MM-dd HH:mm");
   // Sunday 2026-11-08 16:00 local.
   const now = DateTime.fromISO('2026-11-08T16:00', { zone: Z }).toJSDate();
+  // Math group 714 meets Tuesday (3) and Thursday (5); 1 = Sunday … 6 = Friday, as in Mashov.
+  const calendar = {
+    slots: [
+      { groupId: '714', day: 3 },
+      { groupId: '714', day: 5 },
+      { groupId: '799', day: 1 },
+    ],
+    holidays: [{ start: '2026-11-10', end: '2026-11-10' }],
+  };
 
-  it('turns new homework into chores due at the due time, skipping old, past and known entries', () => {
+  it('is due the evening before the lesson, with the topic, skipping old and past entries', () => {
     const entries = [
-      { lessonId: 1, groupId: 9, lessonDate: '2026-11-08T00:00:00', homework: 'למחר   תרגיל 4', subjectName: 'מתמטיקה ' },
+      { lessonId: 1, groupId: 9, lessonDate: '2026-11-08T00:00:00', homework: 'למחר   תרגיל 4', subjectName: 'מתמטיקה ', remark: 'שברים' },
       { lessonId: 2, groupId: 9, lessonDate: '2026-11-08T00:00:00', homework: 'אין' },
       { lessonId: 3, groupId: 9, lessonDate: '2026-10-20T00:00:00', homework: 'ישן' },
-      { lessonId: 4, groupId: 9, lessonDate: '2026-11-05T00:00:00', homework: 'למחר' }, // due 6/11: past
-      { lessonId: 5, groupId: 8, lessonDate: '2026-11-08T00:00:00', homework: 'לקרוא פרק 3', subjectName: 'ספרות' },
-      { lessonId: 6, groupId: 8, lessonDate: '2026-11-08T00:00:00', homework: 'כבר יובא' },
+      { lessonId: 4, groupId: 9, lessonDate: '2026-11-06T00:00:00', homework: 'עד 8.11' }, // done by Sat 19:00: past
+      { lessonId: 5, groupId: 9, lessonDate: '2026-11-08T00:00:00', homework: 'ליום רביעי', subjectName: 'ספרות' },
     ];
-    const plan = planHomework(entries, { ...base, now, known: new Set(['kid-1:8:6']) });
-    expect(plan.map((p) => [p.key, p.subject, p.task, DateTime.fromJSDate(p.dueAt).setZone(Z).toISO({ suppressMilliseconds: true })])).toEqual([
-      ['kid-1:9:1', 'מתמטיקה', 'למחר תרגיל 4', '2026-11-09T08:00:00+02:00'],
-      ['kid-1:8:5', 'ספרות', 'לקרוא פרק 3', '2026-11-09T08:00:00+02:00'],
+    const plan = planHomework(entries, { ...base, now });
+    expect(plan.map((p) => [p.key, p.subject, p.topic, p.task, p.dueDay, local(p.dueAt)])).toEqual([
+      ['kid-1:9:1', 'מתמטיקה', 'שברים', 'למחר תרגיל 4', '2026-11-09', 'Sun 2026-11-08 19:00'],
+      ['kid-1:9:5', 'ספרות', '', 'ליום רביעי', '2026-11-11', 'Tue 2026-11-10 19:00'],
     ]);
   });
 
-  it('puts undated homework on the next school day, skipping Saturday', () => {
+  it('uses the group’s next lesson in the timetable when no date is written, skipping holidays', () => {
+    // Given Friday 6/11; next 714 lesson is Tue 10/11, a holiday, so Thu 12/11: done by Wed 19:00.
+    const entries = [{ lessonId: 7, groupId: 714, lessonDate: '2026-11-06T00:00:00', homework: '72-75', subjectName: 'מתמטיקה', remark: 'קשר בין תרגילים' }];
+    const [p] = planHomework(entries, { ...base, now, calendar });
+    expect([p.dueDay, local(p.dueAt)]).toEqual(['2026-11-12', 'Wed 2026-11-11 19:00']);
+  });
+
+  it('"next week" is the group’s first lesson next week', () => {
+    const entries = [{ lessonId: 8, groupId: 799, lessonDate: '2026-11-08T00:00:00', homework: 'לשבוע הבא לקרוא' }];
+    const [p] = planHomework(entries, { ...base, now, calendar });
+    expect(p.dueDay).toBe('2026-11-15');
+  });
+
+  it('without the timetable, undated homework is for the next school day, skipping Saturday', () => {
     const friday = DateTime.fromISO('2026-11-13T16:00', { zone: Z }).toJSDate();
     const plan = planHomework([{ lessonId: 1, groupId: 1, lessonDate: '2026-11-13T00:00:00', homework: 'לקרוא' }], { ...base, now: friday });
-    expect(DateTime.fromJSDate(plan[0].dueAt).setZone(Z).toISODate()).toBe('2026-11-15');
+    expect([plan[0].dueDay, local(plan[0].dueAt)]).toEqual(['2026-11-15', 'Sat 2026-11-14 19:00']);
   });
 });
 
 describe('helpers', () => {
-  it('shortens long titles', () => {
-    expect(homeworkTitle('אנגלית', 'a'.repeat(100)).length).toBe('אנגלית: '.length + 60);
-    expect(homeworkTitle('', 'קצר')).toBe('קצר');
+  it('builds the title and text with the topic, shortening long ones', () => {
+    const hw = { subject: 'מתמטיקה', topic: 'קשר בין תרגילים', task: '72-75' };
+    expect(homeworkTitle(hw)).toBe('מתמטיקה – קשר בין תרגילים: 72-75');
+    expect(homeworkDescription(hw)).toBe('מתמטיקה – קשר בין תרגילים\nשיעורי בית: 72-75');
+    expect(homeworkTitle({ subject: 'אנגלית', topic: '', task: 'a'.repeat(100) }).length).toBe('אנגלית: '.length + 60);
+    expect(homeworkTitle({ subject: '', topic: '', task: 'קצר' })).toBe('קצר');
   });
   it('lists a parent login’s children', () => {
     const data = { credential: { semel: 1 }, accessToken: { children: [{ childGuid: 'g1', privateName: 'אדם', familyName: 'כהן' }] } };

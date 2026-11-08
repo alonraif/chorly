@@ -3,8 +3,11 @@ import {
   MashovClient,
   MashovLoginFailed,
   MashovMfaRequired,
+  homeworkDescription,
   homeworkTitle,
   planHomework,
+  type LessonCalendar,
+  type MashovHoliday,
   type MashovSession,
 } from './mashov';
 import { decryptSecret, decryptStoredSecret, encryptSecret, SecretUnreadable } from './secret-box';
@@ -22,6 +25,8 @@ export type MashovSyncResult = {
   status: MashovStatus;
   previousStatus: string | null;
   imported: ImportedHomework[];
+  // Open homework chores whose text or due time changed (e.g. the teacher edited it).
+  updated: number;
   error?: string;
 };
 
@@ -46,6 +51,7 @@ export async function syncMashovHomework(
   });
 
   const imported: ImportedHomework[] = [];
+  let updated = 0;
   let status: MashovStatus = 'ok';
   let error: string | undefined;
 
@@ -71,39 +77,74 @@ export async function syncMashovHomework(
     );
 
     try {
+      // Without the timetable, undated homework is due the next school day.
+      let holidays: MashovHoliday[] = [];
+      try {
+        holidays = await client.holidays();
+      } catch {
+        holidays = [];
+      }
+
       for (const link of links) {
         const entries = await client.homework(link.studentGuid);
-        const known = new Set(
+        let calendar: LessonCalendar | undefined;
+        try {
+          calendar = { slots: await client.timetable(link.studentGuid), holidays };
+        } catch {
+          calendar = undefined;
+        }
+        const existing = new Map(
           (
             await prisma.choreDefinition.findMany({
               where: { tenantId, source: MASHOV_SOURCE, externalId: { startsWith: `${link.studentGuid}:` } },
-              select: { externalId: true },
+              include: { instances: { select: { id: true, dueAt: true, status: true } } },
             })
-          ).map((c) => c.externalId!),
+          ).map((c) => [c.externalId!, c]),
         );
         const planned = planHomework(entries, {
           studentGuid: link.studentGuid,
           now: opts.now ?? new Date(),
           zone: opts.zone,
-          dueTime: integration.dueTime,
+          doneBy: integration.dueTime,
           lookbackDays: opts.lookbackDays ?? 3,
-          known,
+          calendar,
         });
 
         for (const hw of planned) {
-          const title = homeworkTitle(hw.subject, hw.task);
+          const title = homeworkTitle(hw);
+          const description = homeworkDescription(hw);
+          const schedule = { type: 'one_time', oneTimeDueAt: hw.dueAt.toISOString(), gracePeriodMinutes: 60 };
+
+          const chore = existing.get(hw.key);
+          if (chore) {
+            // Already imported: keep an open one in step with Mashov; leave deleted or finished ones alone.
+            const instance = chore.instances.length === 1 ? chore.instances[0] : null;
+            if (chore.deletedAt || !instance || instance.status !== 'assigned') continue;
+            const moved = +instance.dueAt !== +hw.dueAt;
+            if (!moved && chore.title_he === title && chore.description === description) continue;
+            await prisma.$transaction([
+              prisma.choreDefinition.update({
+                where: { id: chore.id },
+                data: { title_en: title, title_he: title, description, ...(moved ? { scheduleJson: schedule } : {}) },
+              }),
+              ...(moved ? [prisma.choreInstance.update({ where: { id: instance.id }, data: { dueAt: hw.dueAt } })] : []),
+            ]);
+            updated += 1;
+            continue;
+          }
+
           try {
-            const chore = await prisma.choreDefinition.create({
+            const created = await prisma.choreDefinition.create({
               data: {
                 tenantId,
                 title_en: title,
                 title_he: title,
-                description: hw.subject ? `${hw.subject}\n${hw.task}` : hw.task,
+                description,
                 hasReward: integration.hasReward,
                 rewardAmount: integration.hasReward ? integration.rewardAmount : null,
                 allowNotes: true,
                 allowPhotoProof: true,
-                scheduleJson: { type: 'one_time', oneTimeDueAt: hw.dueAt.toISOString(), gracePeriodMinutes: 60 },
+                scheduleJson: schedule,
                 assignmentJson: { mode: 'fixed', assigneeIds: [link.userId] },
                 lastAssignedUserId: link.userId,
                 source: MASHOV_SOURCE,
@@ -113,7 +154,7 @@ export async function syncMashovHomework(
                 },
               },
             });
-            imported.push({ choreId: chore.id, userId: link.userId, title, dueAt: hw.dueAt });
+            imported.push({ choreId: created.id, userId: link.userId, title, dueAt: hw.dueAt });
           } catch (err) {
             // Imported meanwhile by another run.
             if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') continue;
@@ -146,5 +187,5 @@ export async function syncMashovHomework(
     },
   });
 
-  return { status, previousStatus, imported, error };
+  return { status, previousStatus, imported, updated, error };
 }

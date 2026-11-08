@@ -27,7 +27,7 @@ function currentSchoolYear() {
   return String(now.getMonth() >= 7 ? now.getFullYear() + 1 : now.getFullYear());
 }
 
-const blank: Settings = { semel: '', year: currentSchoolYear(), username: '', enabled: true, dueTime: '08:00', hasReward: false, rewardAmount: null };
+const blank: Settings = { semel: '', year: currentSchoolYear(), username: '', enabled: true, dueTime: '19:00', hasReward: false, rewardAmount: null };
 
 // Homework from Mashov, the school system, turned into chores for the kids every school day at 16:00.
 export function MashovSection() {

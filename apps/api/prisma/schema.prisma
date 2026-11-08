@@ -552,8 +552,8 @@ model MashovIntegration {
   passwordEnc  String
   sessionEnc   String?
   enabled      Boolean   @default(true)
-  // Local "HH:MM" the homework chores are due on their due day.
-  dueTime      String    @default("08:00")
+  // Local "HH:MM" on the evening before the lesson by which homework should be done.
+  dueTime      String    @default("19:00")
   hasReward    Boolean   @default(false)
   rewardAmount Decimal?
   lastRunAt    DateTime?

@@ -24,6 +24,8 @@ export class MashovLoginFailed extends Error {}
 export type MashovCredentials = { semel: string; year: string; username: string; password: string };
 export type MashovSession = { cookies: Record<string, string>; csrf: string };
 export type MashovStudent = { guid: string; name: string };
+export type MashovLessonSlot = { groupId: string; day: number };
+export type MashovHoliday = { start: string; end: string }; // ISO days, inclusive
 export type MashovHomework = {
   lessonId?: number | string;
   groupId?: number | string;
@@ -119,25 +121,47 @@ export class MashovClient {
     return studentsFromLogin(data);
   }
 
-  private async getHomework(guid: string): Promise<Response> {
-    return this.fetchImpl(API + `students/${encodeURIComponent(guid)}/homework`, {
+  private get(path: string): Promise<Response> {
+    return this.fetchImpl(API + path, {
       headers: { 'User-Agent': UA, Accept: 'application/json', [CSRF_HEADER]: this.csrf, Cookie: this.cookieHeader() },
       signal: AbortSignal.timeout(30_000),
     });
   }
 
-  // Logs in again once when the saved session has expired.
-  async homework(guid: string): Promise<MashovHomework[]> {
+  // GET with the saved session; logs in again once when it has expired.
+  private async getJson(path: string): Promise<any> {
     if (!this.hasSession()) await this.login();
-    let res = await this.getHomework(guid);
+    let res = await this.get(path);
     if (res.status === 401 || res.status === 403) {
       await this.login();
-      res = await this.getHomework(guid);
+      res = await this.get(path);
     }
-    if (!res.ok) throw new Error(`Mashov homework: HTTP ${res.status}`);
+    if (!res.ok) throw new Error(`Mashov ${path.split('/').pop()}: HTTP ${res.status}`);
     this.keepCookies(res);
-    const data = await res.json();
+    return res.json();
+  }
+
+  async homework(guid: string): Promise<MashovHomework[]> {
+    const data = await this.getJson(`students/${encodeURIComponent(guid)}/homework`);
     return Array.isArray(data) ? data : [];
+  }
+
+  // The student's weekly lessons. `day` is 1 = Sunday … 6 = Friday.
+  async timetable(guid: string): Promise<MashovLessonSlot[]> {
+    const data = await this.getJson(`students/${encodeURIComponent(guid)}/timetable`);
+    if (!Array.isArray(data)) return [];
+    return data
+      .map((x: any) => x?.timeTable)
+      .filter((t: any) => t && t.groupId != null && Number.isInteger(t.day))
+      .map((t: any) => ({ groupId: String(t.groupId), day: t.day as number }));
+  }
+
+  async holidays(): Promise<MashovHoliday[]> {
+    const data = await this.getJson('holidays');
+    if (!Array.isArray(data)) return [];
+    return data
+      .filter((h: any) => typeof h?.startDate === 'string' && typeof h?.endDate === 'string')
+      .map((h: any) => ({ start: h.startDate.slice(0, 10), end: h.endDate.slice(0, 10) }));
   }
 }
 
@@ -227,56 +251,102 @@ export function lessonDate(h: MashovHomework, zone: string): DateTime {
   return DateTime.fromISO(h.lessonDate.slice(0, 10), { zone }).startOf('day');
 }
 
-// Next day the kids are at school (Sunday–Friday) after `day`.
-export function nextSchoolDay(day: DateTime): DateTime {
+// The timetable and holidays, for working out when the next lesson is.
+export type LessonCalendar = { slots: MashovLessonSlot[]; holidays: MashovHoliday[] };
+
+function isHoliday(day: DateTime, holidays: MashovHoliday[]): boolean {
+  const iso = day.toISODate()!;
+  return holidays.some((h) => iso >= h.start && iso <= h.end);
+}
+
+// Next day the kids are at school (Sunday–Friday, not a holiday) after `day`.
+export function nextSchoolDay(day: DateTime, holidays: MashovHoliday[] = []): DateTime {
   let d = day.plus({ days: 1 });
-  if (d.weekday === 6) d = d.plus({ days: 1 });
+  for (let i = 0; i < 60 && (d.weekday === 6 || isHoliday(d, holidays)); i++) d = d.plus({ days: 1 });
   return d;
+}
+
+// The first day after `after` that this group has a lesson, skipping holidays. Null when the
+// group isn't in the timetable (or has no lesson in the next 8 weeks).
+export function nextLessonDay(groupId: string | number | undefined, after: DateTime, cal: LessonCalendar): DateTime | null {
+  if (groupId == null) return null;
+  // Timetable day: 1 = Sunday … 7 = Saturday; Luxon weekday: Monday = 1 … Sunday = 7.
+  const days = new Set(cal.slots.filter((s) => s.groupId === String(groupId)).map((s) => s.day));
+  if (days.size === 0) return null;
+  for (let i = 1; i <= 56; i++) {
+    const d = after.plus({ days: i });
+    if (days.has((d.weekday % 7) + 1) && !isHoliday(d, cal.holidays)) return d;
+  }
+  return null;
 }
 
 export type PlannedHomework = {
   key: string;
   subject: string;
+  topic: string;
   task: string;
+  // The day of the lesson it's for, and when it should be done: the evening before.
+  dueDay: string;
   dueAt: Date;
 };
 
-// Which homework entries become chores: real homework from the last `lookbackDays` days,
-// not already imported, and still due in the future. Undated homework is due on the next school day.
+// The day the homework is for: the date the teacher wrote; otherwise the group's next lesson in
+// the timetable ("לשבוע הבא": its first lesson next week); otherwise the next school day.
+export function homeworkDueDay(h: MashovHomework, text: string, assigned: DateTime, today: DateTime, cal?: LessonCalendar): DateTime {
+  const { due, label } = dueDate(text, assigned);
+  if (due) return due;
+  const holidays = cal?.holidays ?? [];
+  if (label === 'next_week') {
+    const saturday = weekStart(assigned).plus({ days: 6 });
+    return (cal && nextLessonDay(h.groupId, saturday, cal)) || nextSchoolDay(saturday, holidays);
+  }
+  return (cal && nextLessonDay(h.groupId, assigned, cal)) || nextSchoolDay(today, holidays);
+}
+
+// Which homework entries become chores: real homework from the last `lookbackDays` days that
+// should be done at `doneBy` ("HH:MM") the evening before the lesson, while that's still ahead.
 export function planHomework(
   entries: MashovHomework[],
-  opts: { studentGuid: string; now: Date; zone: string; dueTime: string; lookbackDays: number; known: Set<string> },
+  opts: { studentGuid: string; now: Date; zone: string; doneBy: string; lookbackDays: number; calendar?: LessonCalendar },
 ): PlannedHomework[] {
   const now = DateTime.fromJSDate(opts.now).setZone(opts.zone);
   const today = now.startOf('day');
   const since = today.minus({ days: opts.lookbackDays });
-  const [hh, mm] = opts.dueTime.split(':').map(Number);
+  const [hh, mm] = opts.doneBy.split(':').map(Number);
   const out: PlannedHomework[] = [];
 
   for (const h of entries) {
     if (!h?.lessonDate || !hasHomework(h.homework)) continue;
-    const key = entryKey(h, opts.studentGuid);
-    if (opts.known.has(key)) continue;
     const assigned = lessonDate(h, opts.zone);
     if (!assigned.isValid || assigned < since) continue;
 
     const text = h.homework!.split(/\s+/).filter(Boolean).join(' ');
-    const { due, label } = dueDate(text, assigned);
-    let day = due;
-    if (!day && label === 'next_week') {
-      const sunday = weekStart(assigned).plus({ days: 7 });
-      day = sunday > today ? sunday : null;
-    }
-    if (!day) day = nextSchoolDay(today);
-
-    const dueAt = day.set({ hour: hh, minute: mm, second: 0, millisecond: 0 });
+    const day = homeworkDueDay(h, text, assigned, today, opts.calendar);
+    const dueAt = day.minus({ days: 1 }).set({ hour: hh, minute: mm, second: 0, millisecond: 0 });
     if (dueAt <= now) continue;
-    out.push({ key, subject: (h.subjectName || '').trim(), task: text, dueAt: dueAt.toUTC().toJSDate() });
+    out.push({
+      key: entryKey(h, opts.studentGuid),
+      subject: (h.subjectName || '').trim(),
+      topic: (h.remark || '').split(/\s+/).filter(Boolean).join(' '),
+      task: text,
+      dueDay: day.toISODate()!,
+      dueAt: dueAt.toUTC().toJSDate(),
+    });
   }
   return out.sort((a, b) => +a.dueAt - +b.dueAt);
 }
 
-export function homeworkTitle(subject: string, task: string, max = 60): string {
-  const short = task.length > max ? `${task.slice(0, max - 1).trimEnd()}…` : task;
-  return subject ? `${subject}: ${short}` : short;
+const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
+
+// "מתמטיקה – קשר בין תרגילים: 72-75"
+export function homeworkTitle(hw: { subject: string; topic: string; task: string }, max = 60): string {
+  const head = [hw.subject, hw.topic && clip(hw.topic, 40)].filter(Boolean).join(' – ');
+  const task = clip(hw.task, max);
+  return head ? `${head}: ${task}` : task;
+}
+
+// The full text shown in the chore, like Mashov shows it.
+export function homeworkDescription(hw: { subject: string; topic: string; task: string }): string {
+  const head = [hw.subject, hw.topic].filter(Boolean).join(' – ');
+  return head ? `${head}\nשיעורי בית: ${hw.task}` : hw.task;
 }

@@ -345,7 +345,11 @@ Expected:
 - On the Family page, go to Homework from Mashov → Connect Mashov. Enter the school code, year, username and password, then press Save and connect.
   - A good login shows "Connected" and lists the students. Pick the right kid for each one and press Save kids.
   - A wrong password shows "didn't accept the login". A code request shows the MFA message.
-- Sync now adds that day's homework (given in the last 3 days, still due) as a chore for the kid, due at the "Due at" time.
+- Sync now adds homework given in the last 3 days as a chore for the kid.
+  - The title is "subject – topic: homework".
+  - It's due at the "Done by" time (default 19:00) on the evening before the lesson. The lesson is the date the teacher wrote, or else that group's next lesson in the Mashov timetable (skipping holidays).
+  - Homework whose time has passed is skipped.
+- When the teacher edits homework, the open chore for it is updated, and done or approved ones stay as they are.
   - The kid gets a "New homework" push.
   - Pressing Sync now again adds nothing.
 - The chore's sheet shows the full homework text. The kid marks it done (with a photo or not), and the parent gets the approval push.

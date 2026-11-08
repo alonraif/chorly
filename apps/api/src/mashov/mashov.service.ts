@@ -129,7 +129,7 @@ export class MashovService {
     for (const [userId, titles] of byKid) {
       await this.push.sendToUsers([userId], 'choreChanges', (locale) => ({ ...notificationText.homeworkAdded(locale, titles), url: '/child' }));
     }
-    return { status: result.status, imported: result.imported.length, error: result.error ?? null };
+    return { status: result.status, imported: result.imported.length, updated: result.updated, error: result.error ?? null };
   }
 
   // Homework chores already imported stay; only the login and the links go.
