@@ -217,6 +217,7 @@ Open `https://chores.the-raifs.me` and set up the family. Caddy gets the certifi
 - Docker Desktop → Settings → General → *Start Docker Desktop when you sign in*.
 - System Settings → Energy → *Prevent automatic sleeping when the display is off* (or `sudo pmset -a sleep 0`).
 - All containers use `restart: unless-stopped`.
+- Install the watchdog: `deploy/watchdog/install.sh`. Docker Desktop sometimes comes back from a restart or wake with ports 80/443 answering only on this Mac, so the site works here but nowhere else. Its log has lines like `rejected connection ... on fallback listener for loopback`. Every 2 minutes the watchdog checks the site through the Mac's LAN address. If that gets no answer twice in a row while `localhost` still answers, it recreates the caddy container, which fixes it. What it did is in `~/Library/Logs/chorly-watchdog.log`; nothing is written while all is well. By hand, the same fix is `docker compose up -d --force-recreate --no-deps caddy`.
 
 ### Updating
 
