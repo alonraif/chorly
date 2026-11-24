@@ -171,6 +171,22 @@ export const notificationText = {
       ? { title: `🛒 הגעת ל${place}`, body: count === 1 ? 'פריט אחד ברשימה' : `${count} פריטים ברשימה` }
       : { title: `🛒 You’re at ${place}`, body: count === 1 ? '1 item on the list' : `${count} items on the list` },
 
+  // A reminder someone set for you. `when` is already in the recipient's language, or null for no due time.
+  reminderNew: (locale: Locale, from: string, title: string, when: string | null) =>
+    locale === 'he'
+      ? { title: `🔔 תזכורת מ${from}`, body: when ? `${title} — ${when}` : title }
+      : { title: `🔔 A reminder from ${from}`, body: when ? `${title} — ${when}` : title },
+
+  // It's time. `from` is null for a reminder people set for themselves.
+  reminderDue: (locale: Locale, title: string, from: string | null, note: string | null) => {
+    const by = from ? (locale === 'he' ? `מ${from}` : `From ${from}`) : null;
+    return { title: `🔔 ${title}`, body: [note, by].filter(Boolean).join(' · ') || (locale === 'he' ? 'תזכורת' : 'Reminder') };
+  },
+
+  // Sent to whoever set the reminder, once the assignee closes it.
+  reminderClosed: (locale: Locale, name: string, title: string) =>
+    locale === 'he' ? { title: `✅ ${name} סגר/ה תזכורת`, body: title } : { title: `✅ ${name} closed a reminder`, body: title },
+
   poke: (locale: Locale, name: string, kind: 'wave' | 'comeHome' | 'dinner' | 'onMyWay' | 'thinking') => {
     const he = {
       wave: `${name} מנופף/ת לך 👋`,

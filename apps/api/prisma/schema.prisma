@@ -109,6 +109,7 @@ model Tenant {
   locationShares LocationShareLink[]
   mashov         MashovIntegration?
   mashovStudents MashovStudentLink[]
+  reminders      Reminder[]
 }
 
 model User {
@@ -151,6 +152,8 @@ model User {
   shoppingBought    ShoppingItem[]       @relation("ShoppingBuyer")
   locationShares    LocationShareLink[]
   mashovStudents    MashovStudentLink[]
+  remindersCreated  Reminder[]           @relation("ReminderCreator")
+  remindersAssigned Reminder[]           @relation("ReminderAssignee")
 
   @@index([tenantId, isActive])
   @@index([tenantId, isAway])
@@ -577,4 +580,37 @@ model MashovStudentLink {
 
   @@unique([tenantId, studentGuid])
   @@index([tenantId])
+}
+
+// A reminder or task from one family member to another, or to themselves. One assignee, who alone
+// closes it; no approval and no reward. Only the creator edits or cancels it. See @chorly/shared reminders.
+// Dates are local YYYY-MM-DD and times local HH:MM. A repeating one has at most one occurrence a day,
+// so the occurrence closed last is kept as its date.
+model Reminder {
+  id           String    @id @default(cuid())
+  tenantId     String
+  tenant       Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  title        String
+  note         String?
+  createdById  String
+  createdBy    User      @relation("ReminderCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  assigneeId   String
+  assignee     User      @relation("ReminderAssignee", fields: [assigneeId], references: [id], onDelete: Cascade)
+  // The date of a one-off, or the first day of a repeating one; null means no due time.
+  dueDate      String?
+  // Null means all day.
+  dueTime      String?
+  // ReminderRepeat; null for a one-off.
+  repeat       Json?
+  closedAt     DateTime?
+  // The occurrence closed last, and the one before it, so closing can be taken back.
+  closedOn     String?
+  prevClosedOn String?
+  // The occurrence the assignee was last pushed about, so it's never sent twice.
+  notifiedOn   String?
+  cancelledAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([tenantId, cancelledAt])
 }

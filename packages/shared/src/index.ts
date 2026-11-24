@@ -4,3 +4,4 @@ export * from './notifications';
 export * from './geo';
 export * from './shopping';
 export * from './push';
+export * from './reminders';

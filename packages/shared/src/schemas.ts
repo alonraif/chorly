@@ -33,6 +33,7 @@ export const NOTIFICATION_PREFS = [
   'deviceAlerts',
   'placeRecap',
   'shopping',
+  'reminders',
 ] as const;
 export type NotificationPref = (typeof NOTIFICATION_PREFS)[number];
 export const NotificationPrefsSchema = z

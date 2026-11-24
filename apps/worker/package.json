@@ -7,6 +7,7 @@
     "generate": "tsx src/generate.ts",
     "reminders:morning": "tsx src/reminders-morning.ts",
     "reminders:due-soon": "tsx src/due-soon.ts",
+    "reminders:set": "tsx src/reminders-due.ts",
     "reminders:overdue": "tsx src/overdue-nags.ts",
     "reminders:parents": "tsx src/parent-nag.ts",
     "summary:weekly": "tsx src/weekly-summary.ts",

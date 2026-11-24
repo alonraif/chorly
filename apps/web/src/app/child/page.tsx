@@ -1,6 +1,7 @@
 'use client';
 
 import { DateTime } from 'luxon';
+import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../../lib/api';
 import { choreTitle, dayKey, firstName, friendlyDay, money, now, shortDate, timeOf, zoned } from '../../lib/format';
@@ -9,9 +10,12 @@ import { useAutoRefresh } from '../../lib/refresh';
 import { useSession } from '../../lib/session';
 import { placeBlockedText } from '../../lib/places';
 import { approvesOwnChore, rangeQuery, rewardShare, type Chore, type Earnings, type Instance } from '../../lib/types';
+import { byDue, isCurrent, type Reminder } from '../../lib/reminders';
 import { Avatar, ProgressRing } from '../../components/avatar';
 import { Icon } from '../../components/icon';
 import { ProofSheet } from '../../components/proof-sheet';
+import { ReminderCard, ReminderSheet, useReminderActions } from '../../components/reminder-card';
+import { ReminderEditor } from '../../components/reminder-editor';
 import { statusOf } from '../../components/status';
 import { EmptyState, errorMessage, Sheet, useUi } from '../../components/ui';
 
@@ -29,6 +33,9 @@ export default function KidPage() {
   const [celebrate, setCelebrate] = useState(false);
   const [pending, setPending] = useState<Set<string>>(new Set());
   const [finishing, setFinishing] = useState<Instance | null>(null);
+  const [reminders, setReminders] = useState<Reminder[]>([]);
+  const [reminderId, setReminderId] = useState<string | null>(null);
+  const [reminderEditor, setReminderEditor] = useState<{ open: boolean; reminder?: Reminder | null }>({ open: false });
 
   useEffect(() => {
     if (!isParent || targetId || people.length === 0) return;
@@ -45,12 +52,14 @@ export default function KidPage() {
     if (!targetId) return;
     try {
       const start = now().startOf('day');
-      const [instances, earned, choreList] = await Promise.all([
+      const [instances, earned, choreList, reminderList] = await Promise.all([
         api.get(rangeQuery(start.minus({ days: 7 }).toUTC().toISO() || '', start.plus({ days: 6 }).endOf('day').toUTC().toISO() || '', targetId)),
         api.get(`/users/${targetId}/earnings`),
         api.get('/chores').catch(() => []),
+        api.get('/reminders').catch(() => []),
       ]);
       setItems(instances);
+      setReminders(reminderList);
       setEarnings(earned);
       setChores(choreList);
       setError('');
@@ -66,6 +75,9 @@ export default function KidPage() {
     load();
   }, [load]);
   useAutoRefresh(load);
+  const reminderActions = useReminderActions(setReminders, load);
+  // What's on them now: due today or before, without a due time, or a one-off coming up.
+  const myReminders = reminders.filter((r) => r.assigneeId === targetId && r.open && (isCurrent(r) || r.when.type === 'once')).sort(byDue);
 
   const todayKey = now().toISODate() || '';
   // Anyone's check-off finishes a shared chore, so this goes by the chore, not by who ticked it.
@@ -241,6 +253,29 @@ export default function KidPage() {
         )}
       </section>
 
+      <section className="kid-section">
+        <div className="kid-section-head">
+          <h2 className="kid-section-title">
+            <Icon name="bell" size={18} /> {t('nav.reminders')}
+          </h2>
+          <span className="chip-row">
+            <Link href="/reminders" className="btn btn-secondary btn-sm">{t('reminders.seeAll')}</Link>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setReminderEditor({ open: true })} aria-label={t('reminders.new')}>
+              <Icon name="plus" size={16} />
+            </button>
+          </span>
+        </div>
+        {loaded && myReminders.length === 0 ? (
+          <p className="muted small">{canCheck ? t('reminders.noneForYou') : t('reminders.noneForName', { name })}</p>
+        ) : (
+          <ul className="reminder-list">
+            {myReminders.map((r) => (
+              <ReminderCard key={r.id} reminder={r} onOpen={(x) => setReminderId(x.id)} onClose={reminderActions.close} busy={reminderActions.busy.has(r.id)} />
+            ))}
+          </ul>
+        )}
+      </section>
+
       {upcoming.length > 0 && (
         <section className="kid-section">
           <h2 className="kid-section-title">{t('kid.comingUp')}</h2>
@@ -267,6 +302,33 @@ export default function KidPage() {
           <p>{t('kid.celebrate')}</p>
         </div>
       )}
+
+      <ReminderSheet
+        reminder={reminders.find((r) => r.id === reminderId) || null}
+        onDismiss={() => setReminderId(null)}
+        onCloseReminder={(r) => {
+          setReminderId(null);
+          reminderActions.close(r);
+        }}
+        onReopen={(r) => {
+          setReminderId(null);
+          reminderActions.reopen(r);
+        }}
+        onEdit={(r) => {
+          setReminderId(null);
+          setReminderEditor({ open: true, reminder: r });
+        }}
+        onCancel={async (r) => {
+          if (await reminderActions.cancel(r)) setReminderId(null);
+        }}
+      />
+      <ReminderEditor
+        open={reminderEditor.open}
+        reminder={reminderEditor.reminder}
+        forId={targetId}
+        onClose={() => setReminderEditor({ open: false })}
+        onSaved={load}
+      />
 
       <ProofSheet
         instance={finishing}

@@ -23,7 +23,8 @@ type Pref =
   | 'pokes'
   | 'deviceAlerts'
   | 'placeRecap'
-  | 'shopping';
+  | 'shopping'
+  | 'reminders';
 type Prefs = Partial<Record<Pref, boolean>>;
 
 const PARENT_ONLY: Pref[] = ['readyForApproval', 'parentDigest', 'deviceAlerts'];
@@ -39,6 +40,7 @@ const ORDER: Pref[] = [
   'weekly',
   'placeAlerts',
   'arrivalNudge',
+  'reminders',
   'errands',
   'shopping',
   'pokes',

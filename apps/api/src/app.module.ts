@@ -17,9 +17,10 @@ import { DisplayModule } from './display/display.module';
 import { ShoppingModule } from './shopping/shopping.module';
 import { LocationShareModule } from './location-share/location-share.module';
 import { MashovModule } from './mashov/mashov.module';
+import { RemindersModule } from './reminders/reminders.module';
 
 @Module({
-  imports: [PrismaModule, PushModule, UsersModule, ChoresModule, InstancesModule, FamilyModule, AuthModule, LocationModule, DisplayModule, ShoppingModule, LocationShareModule, MashovModule],
+  imports: [PrismaModule, PushModule, UsersModule, ChoresModule, InstancesModule, FamilyModule, AuthModule, LocationModule, DisplayModule, ShoppingModule, LocationShareModule, MashovModule, RemindersModule],
   controllers: [HealthController, AppDownloadController],
   providers: [SessionMiddleware, AdminGuard, RequireUserGuard, RequireTenantGuard],
 })

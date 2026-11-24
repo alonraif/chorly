@@ -25,7 +25,7 @@ A family chores hub: parents create chores, kids mark them done on their phones,
 
 Single family per install. The first visitor sets up the family (`/register`); after that, setup is locked and parents add members on **Family** (`/admin/users`, under **Account** on a phone). Anyone who signs in needs an email + password (any address works, it's only a username).
 
-Login uses an httpOnly session cookie (90 days). Parents (`role=parent`) can manage everything; kids can only see and complete their own chores, and use the shopping list and the map. Chores can also be assigned to parents, themselves or each other: they check them off under **My chores** and it counts as approved straight away. Only kids earn rewards.
+Login uses an httpOnly session cookie (90 days). Parents (`role=parent`) can manage everything; kids can only see and complete their own chores, and use reminders, the shopping list and the map. Chores can also be assigned to parents, themselves or each other: they check them off under **My chores** and it counts as approved straight away. Only kids earn rewards.
 
 ## User guide
 
@@ -100,6 +100,18 @@ Tap your balance to see what you've earned and been paid.
     <td width="33%"><img src="docs/screenshots/kid-wallet.png" alt="Money sheet with balance, earnings and payouts"></td>
   </tr>
 </table>
+
+### Reminders
+
+A reminder (or task) is a note from one family member to another, or to yourself: "drum lesson", "sign the permission slip", "bring your gym clothes". Unlike a chore, anyone can set one, kids included. It's for one person, needs no approval and pays nothing. Find them under **Reminders** (kids: the bell at the top), and on each kid's page under **Reminders**.
+
+- **New reminder:** what it is, who it's for, and when. **When** is **No due time** (it stays on their list until they close it), **Once** on a date, or **Repeats** daily, weekly on the days you choose, or monthly on a day of the month. A time is optional: without one it's for the whole day.
+- **Notifications:** the person it's for is told when you set it, and again at its time (all-day ones at 8:00). You're told when they close it.
+- **Closing:** only the person it's for can close a reminder, with the circle or **Done / dismiss**. Done or dismissed, it's the same: closed. A repeating one comes back on its next day. A missed one stays open, marked late, until it's closed or the next one takes its place. **Undo** in its details takes a close back for a day.
+- **Changing and cancelling:** only whoever set it can edit or cancel it, from its details.
+- **Who sees what:** everyone sees every reminder, except that kids don't see the ones grown-ups set for each other or for themselves.
+
+Reminders don't appear on the kitchen display.
 
 ### The shopping list
 

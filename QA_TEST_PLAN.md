@@ -319,7 +319,7 @@ Expected:
 - The arrival notification comes once and gives the item count. An empty list sends nothing.
 - The display shows the count and urgent item names on one line along the bottom, and nothing when the list is empty.
 - The member who turned it off gets no notification.
-- **Family** is under Account on a phone and in the sidebar on a computer, and the phone tab bar has six tabs.
+- **Family** is under Account on a phone and in the sidebar on a computer, and the phone tab bar has seven tabs.
 
 ### REG-19 Temporary location share link
 Steps:
@@ -354,6 +354,29 @@ Expected:
   - Pressing Sync now again adds nothing.
 - The chore's sheet shows the full homework text. The kid marks it done (with a photo or not), and the parent gets the approval push.
 - The scheduled run: `CRON_MASHOV='*/2 * * * *'` on the worker, then `docker logs chorly-worker-1 | grep mashov`.
+- Unit tests: `pnpm --filter @chorly/shared test`.
+
+### REG-21 Reminders
+Steps:
+1. As a parent, open **Reminders** → **New reminder**. Set "Drum lesson" for a kid, **Repeats** weekly on today's weekday at a time a few minutes from now, with a note.
+2. As that kid, open the bell at the top, then **My chores** (the kid page).
+3. Wait for the time. Then, as the kid, tap the circle. Open it and press **Undo**, then close it again.
+4. As the parent, try to close the kid's reminder. As the kid, try to edit or cancel it.
+5. As a kid, set a reminder with no due time for the other kid, and one for a parent.
+6. As a parent, set one for the other parent and one for yourself. Open **Reminders** → **Everyone** as a kid.
+7. As the parent who set "Drum lesson", edit its note, then cancel it.
+8. Set a weekly reminder for today at a time that has already passed.
+9. Turn off **Reminders** under **Choose notifications** and have someone set you a reminder.
+Expected:
+- The kid gets "A reminder from …" when it's set, and "🔔 Drum lesson" with the note at its time, once.
+- It shows under **Now** on the Reminders page and under **Reminders** on the kid page.
+- Closing it notifies the parent. It moves to **Closed today** with next week's date, and Undo reopens it without another notification.
+- Only the person it's for has an active circle; only the creator sees Edit and Cancel reminder. The API refuses the others (403).
+- Kids see every reminder except the parent-to-parent and parent's own ones, which return 404 to them.
+- A cancelled reminder disappears for everyone.
+- A repeating reminder set after its time today starts on its next day instead of showing as late.
+- The member who turned reminders off gets no notification.
+- The phone tab bar has seven tabs with Reminders after My chores, and nothing about reminders is on the kitchen display.
 - Unit tests: `pnpm --filter @chorly/shared test`.
 
 ## Diagnostics Checklist (when tests fail)

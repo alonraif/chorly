@@ -159,7 +159,7 @@ export function buildRrule(parsed: ParsedRrule) {
   return `FREQ=MONTHLY;BYDAY=${parsed.position}${parsed.day}`;
 }
 
-function dayListLabel(days: WeekdayCode[]) {
+export function dayListLabel(days: WeekdayCode[]) {
   const set = new Set(days);
   if (set.size === 7) return t('sched.everyDay');
   if (set.size === 5 && ['SU', 'MO', 'TU', 'WE', 'TH'].every((d) => set.has(d as WeekdayCode))) return t('sched.sunThu');

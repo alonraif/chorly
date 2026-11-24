@@ -20,9 +20,10 @@ import { NotificationPrefsRow } from './notification-prefs';
 import { Sheet, Spinner, UiProvider } from './ui';
 
 const PUBLIC_PATHS = ['/', '/register'];
-const KID_PATHS = ['/child', '/shopping', '/locator'];
+const KID_PATHS = ['/child', '/reminders', '/shopping', '/locator'];
 const KID_LINKS: Array<{ href: string; label: MessageKey; icon: IconName }> = [
   { href: '/child', label: 'nav.myChores', icon: 'check' },
+  { href: '/reminders', label: 'nav.reminders', icon: 'bell' },
   { href: '/shopping', label: 'nav.shopping', icon: 'cart' },
   { href: '/locator', label: 'nav.locator', icon: 'pin' },
 ];
@@ -31,6 +32,7 @@ const KID_LINKS: Array<{ href: string; label: MessageKey; icon: IconName }> = [
 const PARENT_NAV: Array<{ href: string; label: MessageKey; icon: IconName; badge?: boolean; desktopOnly?: boolean }> = [
   { href: '/parent', label: 'nav.home', icon: 'home' },
   { href: '/child', label: 'nav.myChores', icon: 'check' },
+  { href: '/reminders', label: 'nav.reminders', icon: 'bell' },
   { href: '/parent/review', label: 'nav.approvals', icon: 'approve', badge: true },
   { href: '/admin/chores', label: 'nav.chores', icon: 'list' },
   { href: '/admin/users', label: 'nav.family', icon: 'users', desktopOnly: true },

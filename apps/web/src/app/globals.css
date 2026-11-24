@@ -990,7 +990,7 @@ select.input {
   bottom: 0;
   z-index: 30;
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(7, 1fr);
   height: calc(var(--tabbar-h) + var(--safe-bottom));
   padding-bottom: var(--safe-bottom);
   background: color-mix(in srgb, var(--surface) 92%, transparent);
@@ -1004,9 +1004,18 @@ select.input {
   place-items: center;
   align-content: center;
   gap: 2px;
+  min-width: 0;
   color: var(--ink-3);
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.tab > span:last-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tab.is-active {
@@ -3814,4 +3823,162 @@ textarea.input {
   display: block;
   margin-top: 4px;
   overflow-wrap: anywhere;
+}
+
+/* ---- Reminders ---- */
+
+.reminder-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reminder-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 72px;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  border: 2px solid var(--line);
+  background: var(--surface);
+}
+
+.reminder-card.is-compact {
+  min-height: 56px;
+  padding: 8px 12px;
+  border-width: 1.5px;
+}
+
+.reminder-card.is-compact .kid-check {
+  width: 30px;
+  height: 30px;
+}
+
+.reminder-check {
+  background: none;
+  cursor: pointer;
+  padding: 0;
+}
+
+.reminder-check:not(:disabled):hover {
+  border-color: var(--brand);
+  color: color-mix(in srgb, var(--brand) 45%, transparent);
+}
+
+.reminder-check:disabled {
+  cursor: default;
+  border-style: dashed;
+}
+
+.reminder-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: start;
+  color: inherit;
+  cursor: pointer;
+}
+
+.reminder-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 1.02rem;
+  min-width: 0;
+}
+
+.reminder-title bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reminder-title svg {
+  flex-shrink: 0;
+  color: var(--ink-3);
+}
+
+.reminder-sub,
+.reminder-note {
+  font-size: 0.85rem;
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reminder-note {
+  color: var(--ink-3);
+}
+
+.reminder-card.is-overdue {
+  border-color: color-mix(in srgb, var(--danger) 35%, var(--line));
+}
+
+.reminder-card.is-overdue .reminder-sub {
+  color: var(--danger);
+}
+
+.reminder-card.is-closed {
+  border-color: var(--brand-soft);
+  background: color-mix(in srgb, var(--brand-soft) 40%, var(--surface));
+}
+
+.reminder-card.is-closed .kid-check {
+  background: var(--brand);
+  border: 2.5px solid var(--brand);
+  color: #fff;
+  animation: check-pop 0.35s var(--ease);
+}
+
+.reminder-card.is-closed .reminder-title bdi {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+  text-decoration-color: color-mix(in srgb, var(--ink) 35%, transparent);
+}
+
+.reminder-people {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.reminder-people > svg {
+  color: var(--ink-3);
+}
+
+[dir='rtl'] .reminder-people > svg {
+  transform: scaleX(-1);
+}
+
+.reminder-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.reminder-person > span:last-child {
+  display: grid;
+  line-height: 1.2;
+}
+
+.reminder-note-full {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.kid-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
